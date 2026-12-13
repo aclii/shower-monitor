@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-checks:
+    name: Source checks and host tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check GitHub Actions workflows
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+      - name: Install source check tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-14 cppcheck ripgrep gcc shellcheck
+      - name: Check formatting
+        run: bash tools/check-code.sh format-check
+        env:
+          CLANG_FORMAT: clang-format-14
+      - name: Run static analysis
+        run: bash tools/check-code.sh static
+      - name: Check shell scripts
+        run: shellcheck tools/*.sh
+      - name: Check generated fonts
+        run: |
+          python3 tools/generate_pixel_font.py
+          git diff --exit-code -- main/fonts
+      - name: Test application logic with sanitizers
+        run: bash tools/test-host.sh
+
+  frontend:
+    name: Portal checks and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install portal dependencies
+        run: npm ci --prefix web
+      - name: Check portal formatting and types
+        run: |
+          npm --prefix web run format:check
+          npm --prefix web run check
+      - name: Test portal logic and build embedded assets
+        run: |
+          npm --prefix web test
+          npm --prefix web run build
+      - name: Install browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: Test desktop and mobile portal
+        run: npm --prefix web run test:browser
+      - name: Upload tested portal assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portal-assets
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload browser failure reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portal-browser-results
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  firmware-build:
+    name: Firmware build (ESP32-S3)
+    needs: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: espressif/idf:v6.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download tested portal assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: portal-assets
+          path: web/dist
+      - name: Build firmware and initial installation image
+        run: |
+          # shellcheck disable=SC1091
+          source /opt/esp/idf/export.sh
+          idf.py -DPORTAL_ASSETS_DIR="$GITHUB_WORKSPACE/web/dist" build
+          git diff --exit-code -- dependencies.lock
+          idf.py merge-bin -o firmware-initial.bin
+      - name: Check release tag matches firmware version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          description = json.loads(Path("build/project_description.json").read_text())
+          expected = f"v{description['project_version']}"
+          tag = os.environ["RELEASE_TAG"]
+          if tag != expected:
+              raise SystemExit(f"Release tag {tag!r} must match firmware version {expected!r}")
+          PY
+      - name: Upload firmware and debug symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shower-monitor-esp32s3
+          path: |
+            build/firmware-initial.bin
+            build/firmware.bin
+            build/firmware.elf
+            build/firmware.map
+          if-no-files-found: error
+          retention-days: 14
+
+  release-assets:
+    name: Attach release binaries
+    if: github.event_name == 'release'
+    needs: [source-checks, firmware-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download the tagged build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shower-monitor-esp32s3
+          path: release
+      - name: Upload standard release binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            release/firmware.bin release/firmware-initial.bin \
+            --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,0 +1,36 @@
+name: Bug report
+description: Report unexpected firmware or device behavior.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Firmware version or commit
+      description: Find the version in the portal or Device info.
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Board revision, light sensor, and any wiring changes.
+      placeholder: Waveshare ESP32-S3-ePaper-1.54 V2, non-touch; TEMT6000
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the operating mode and relevant settings.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and photos
+      description: Include relevant serial logs or photos. Remove passwords from logs.

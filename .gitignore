@@ -1,0 +1,16 @@
+/build/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+*.elf
+*.bin
+*.map
+/eim_config.toml
+/docs/session-handoff.md
+/.vscode
+__pycache__/
+*.py[cod]
+/web/node_modules/
+/web/dist/
+/web/test-results/
+/web/playwright-report/

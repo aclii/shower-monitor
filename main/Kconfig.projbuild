@@ -1,0 +1,13 @@
+menu "Shower Monitor hardware"
+
+config SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
+    bool "GPIO44-powered I2C pull-ups (modified board)"
+    default n
+    help
+        Requires removing R20/R70 and fitting external 4.7 kohm resistors
+        from GPIO44 (J1 pin 12) to SDA/GPIO47 and SCL/GPIO48. GPIO44 powers
+        the pull-ups while awake and holds their supply low in deep sleep.
+        Internal I2C pull-ups are disabled and audio outputs are held low
+        while off. Leave disabled for an unmodified Waveshare board.
+
+endmenu
