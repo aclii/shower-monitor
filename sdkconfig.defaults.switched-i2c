@@ -1,0 +1,2 @@
+# For boards with R20/R70 replaced by GPIO44-powered I2C pull-ups.
+CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS=y

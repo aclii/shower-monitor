@@ -239,9 +239,14 @@ can affect it.
 
 ## Firmware updates
 
-Upload `firmware.bin` from a GitHub release (or `build/firmware.bin` from a local
-build) in the portal's **Device → Firmware update** section while the device is awake.
-Use the application image here; the merged `firmware-initial.bin` is for
+Upload the application image matching your hardware in the portal's
+**Device → Firmware update** section while the device is awake. Use
+`firmware.bin` for an unmodified board or `firmware-switched-i2c.bin` for the
+GPIO44 pull-up modification; see [firmware selection](flashing.md#before-you-start).
+For a local build, use `build/firmware.bin` with the matching hardware configuration.
+On a phone, open the portal directly in Safari, Chrome, or another full browser;
+the automatic Wi-Fi setup window may not support the file picker.
+Use the application image here; the merged `firmware-initial...` images are for
 [initial USB installation](flashing.md#initial-usb-installation).
 Flashing the initial image erases all previously stored settings and calibrations.
 

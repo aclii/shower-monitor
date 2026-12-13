@@ -12,15 +12,17 @@ are needed.
 - Open this repository's **Releases** page and download the files below from the
   chosen release's **Assets**. The source-code ZIP is not installable firmware.
 
-| File | Use |
-| --- | --- |
-| `firmware-initial.bin` | Initial USB installation, including the bootloader and partition table |
-| `firmware.bin` | Later updates through the device's web portal |
+| Hardware | Initial USB installation | Portal update |
+| --- | --- | --- |
+| Unmodified board | `firmware-initial.bin` | `firmware.bin` |
+| GPIO44 switched I2C pull-ups | `firmware-initial-switched-i2c.bin` | `firmware-switched-i2c.bin` |
 
-Each release includes both images, so browser installation can use any released
-version. Download `firmware-initial.bin` from the version you want to install.
+Choose the row matching your hardware for both installation and later updates.
+The `switched-i2c` images require the [GPIO44 pull-up modification](hardware.md#optional-switched-i2c-pull-ups).
+Initial images include the bootloader and partition table. Each release includes
+all four binaries, so browser installation can use any released version.
 
-**Flashing `firmware-initial.bin` erases all previously stored settings and
+**Flashing either initial image erases all previously stored settings and
 calibrations**, including when reinstalling or changing versions. Use the portal
 update procedure below to keep them during normal upgrades, unless the release
 notes say otherwise.
@@ -36,7 +38,8 @@ notes say otherwise.
    the board's USB serial port, and allow access. Check that it detects **ESP32-S3**.
 4. Click **Erase** and wait for it to finish. This removes the existing firmware,
    settings, and calibrations.
-5. Add **one file**, `firmware-initial.bin`, and set its flash address to **`0x0`**.
+5. Add **one file**, the initial image for your hardware from the table above,
+   and set its flash address to **`0x0`**.
 6. Click **Program**. Keep USB connected until the tool reports completion.
 7. Click **Disconnect**, then power-cycle the board with BOOT released. If a
    battery is connected, disconnect it as well as USB before reconnecting power.
@@ -45,22 +48,26 @@ notes say otherwise.
    and sound detection.
 
 The merged image contains the correct offsets for this project. Do not flash
-`firmware.bin` at `0x0` or substitute the generic app address shown in other guides.
+an application-only image at `0x0` or substitute the generic app address shown
+in other guides.
 
 ## Later updates over Wi-Fi
 
-1. Download **`firmware.bin`** from the desired GitHub release. Read its release
-   notes for any required setup changes.
+1. Download **`firmware.bin`** or **`firmware-switched-i2c.bin`**, matching your
+   hardware, from the desired GitHub release. Read its release notes for any
+   required setup changes.
 2. Wake the device with **PWR** and open its portal over home Wi-Fi. Find the
    address on the device under **Settings → Device info**. Recovery mode also
-   provides portal access.
-3. In **Device → Firmware update**, choose `firmware.bin` and click **Install firmware**.
+   provides portal access. On a phone, use your normal Safari or Chrome browser;
+   the automatic Wi-Fi setup window may not support file selection.
+3. In **Device → Firmware update**, choose the matching application image and
+   click **Install firmware**.
    Keep the device powered and the browser tab open until installation is confirmed.
 4. Once the device has restarted, select **Reload portal** and check the new
    version in the portal or on the device under **Settings → Device info**.
 
 The portal validates the image and installs it in the inactive OTA slot. Use
-`firmware.bin` here; `firmware-initial.bin` is only for USB installation. See
+an application image here; both `firmware-initial...` files are only for USB installation. See
 [Firmware updates](setup.md#firmware-updates) for update and rollback behavior.
 
 ## Troubleshooting
@@ -73,7 +80,9 @@ The portal validates the image and installs it in the inactive OTA slot. Use
   [flasher's guide](https://docs.spacehuhn.com/blog/espwebtool/) covers connection
   troubleshooting.
 - **Programming completed but nothing starts:** Disconnect from the flasher and
-  fully power-cycle with BOOT released. Confirm that you used the V2 release's
-  `firmware-initial.bin` at `0x0`.
-- **Portal rejects an update:** Select the application-only `firmware.bin` from
-  a Shower Monitor release, rather than the initial image or a source-code ZIP.
+  fully power-cycle with BOOT released. Confirm that you used the initial image
+  for your hardware at `0x0`.
+- **I2C timeouts on a modified board:** Install the `switched-i2c` variant.
+  Stock firmware does not enable the GPIO44 pull-up supply.
+- **Portal rejects an update:** Select the application image for your hardware
+  from a Shower Monitor release, rather than an initial image or source-code ZIP.

@@ -60,8 +60,8 @@ themes. Select either photo for a larger view.
 ## Build and install
 
 For ready-made firmware, follow the [browser flashing guide](docs/flashing.md).
-Install over USB without ESP-IDF, then use `firmware.bin` from GitHub releases
-for updates through the device's portal.
+Install over USB without ESP-IDF, then use the application image matching your
+hardware for updates through the device's portal.
 
 ### Build from source
 
@@ -81,13 +81,13 @@ installation to install the partition table; later updates can use the portal.
 
 [CI](.github/workflows/ci.yml) builds the portal and firmware, runs desktop/mobile
 browser tests, source checks, and sanitizer host tests. Successful runs provide
-`firmware-initial.bin` for USB installation, `firmware.bin` for portal updates,
-and ELF/map files for debugging
-as a downloadable artifact. Both `.bin` files are also attached to each GitHub
-release after its checks pass.
+application and initial USB images for stock and GPIO44-modified boards, plus
+ELF/map files for debugging, as downloadable artifacts. All four binaries are
+attached to each GitHub release after its checks pass; choose the matching files
+in the [firmware selection table](docs/flashing.md#before-you-start).
 
-**Flashing `firmware-initial.bin` erases all previously stored settings and
-calibrations.** Use `firmware.bin` through the portal for normal updates.
+**Flashing an initial USB image erases all previously stored settings and
+calibrations.** Use the matching application image through the portal for normal updates.
 
 ## First use
 

@@ -74,11 +74,15 @@
             Currently running <strong>v{version}</strong>. Updates keep your saved settings and
             calibrations.
         </p>
+        <p class="form-intro">
+            Open this portal in your normal browser, such as Safari or Chrome, for firmware updates.
+            The automatic Wi-Fi setup window may not support file selection.
+        </p>
         <fieldset disabled={uploading || installed}>
             <Field
                 id="firmware-file"
                 label="Firmware file"
-                hint="Choose firmware.bin from a Shower Monitor release. firmware-initial.bin is for USB installation only."
+                hint="Choose firmware.bin for a stock board, or firmware-switched-i2c.bin for switched I2C pull-ups. Initial images are for USB installation only."
             >
                 <input
                     id="firmware-file"

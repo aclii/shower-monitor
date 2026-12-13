@@ -36,13 +36,17 @@ function start() {
 }
 
 it('rejects initial USB images and invalid selections before upload', () => {
-    expect(firmwareFileError()).toContain('Choose a firmware.bin');
+    expect(firmwareFileError()).toContain('Choose an application .bin');
     expect(firmwareFileError(new File(['image'], 'firmware.zip'))).toContain('.bin');
     expect(firmwareFileError(new File(['image'], 'FIRMWARE-INITIAL (1).BIN'))).toContain(
         'USB installation',
     );
+    expect(firmwareFileError(new File(['image'], 'firmware-initial-switched-i2c.bin'))).toContain(
+        'USB installation',
+    );
     expect(firmwareFileError(new File([], 'firmware.bin'))).toContain('empty');
     expect(firmwareFileError(file())).toBeNull();
+    expect(firmwareFileError(new File(['image'], 'firmware-switched-i2c.bin'))).toBeNull();
 });
 
 it('sends the original file and waits for acknowledgement after all bytes are sent', async () => {

@@ -42,15 +42,36 @@ Flashing this image erases all previously stored settings and calibrations.
 
 ## Releases
 
-Every release includes `firmware.bin` for portal updates and
-`firmware-initial.bin` for browser installation of that version.
+Every release includes both hardware variants:
+
+| Hardware | Portal update | Initial USB installation |
+| --- | --- | --- |
+| Stock board | `firmware.bin` | `firmware-initial.bin` |
+| GPIO44 switched I2C pull-ups | `firmware-switched-i2c.bin` | `firmware-initial-switched-i2c.bin` |
+
+CI builds each variant with an isolated `build/sdkconfig`, using
+`sdkconfig.defaults` for stock boards and additionally
+`sdkconfig.defaults.switched-i2c` for modified boards. It verifies the generated
+GPIO44 setting before uploading uniquely named binaries and debug symbols.
+Local ignored settings do not select the CI hardware variant.
+
+To build the same configurations locally without changing your normal `sdkconfig`:
+
+```sh
+idf.py -B build/stock -DSDKCONFIG="$PWD/build/stock/sdkconfig" \
+  -DSDKCONFIG_DEFAULTS=sdkconfig.defaults build
+idf.py -B build/switched-i2c -DSDKCONFIG="$PWD/build/switched-i2c/sdkconfig" \
+  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.switched-i2c" build
+```
 
 Set the version in `CMakeLists.txt`, commit the changes, and publish a GitHub
 release with the matching tag, such as `v1.0.0`. CI builds the tagged commit,
-checks that the tag matches the firmware version, and attaches both binaries
+checks that the tag matches the firmware version, and attaches all four binaries
 after source checks and the build succeed. This also applies to GitHub pre-releases.
 Wait for CI to finish before sharing the release download links. If a job fails,
 check its log before retrying or preparing a corrected release.
+Recreated releases still build the commit referenced by their tag; update the
+tag if the workflow or source has changed.
 
 ## Checks
 
@@ -87,10 +108,11 @@ managed dependencies are excluded. Regenerate fonts using the
 for ClangFormat 14, Cppcheck, ShellCheck, workflow linting, generated-font checks,
 and sanitizer host tests. A Node.js 24 job checks the portal's formatting, types,
 logic, compressed size, and desktop/mobile behavior in Chromium using simulated
-device responses. The firmware job embeds that tested asset artifact in the official
+device responses. The firmware matrix embeds that tested asset artifact in the official
 `espressif/idf:v6.1` container using only committed defaults and locked
 dependencies. It fails if dependency resolution changes `dependencies.lock`.
-The initial image, application image, ELF, and map artifact is retained for 14 days.
+Each hardware variant's initial image, application image, ELF, and map artifact
+is retained for 14 days.
 
 Checkout and artifact actions are pinned to commit hashes; Dependabot checks
 for updates weekly.

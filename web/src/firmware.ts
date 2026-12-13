@@ -1,10 +1,11 @@
 /** Validate the selected application image before opening an upload connection. */
 export function firmwareFileError(file?: File): string | null {
-    if (!file) return 'Choose a firmware.bin file first.';
+    if (!file) return 'Choose an application .bin file for your board.';
     if (!file.name.toLowerCase().endsWith('.bin')) return 'Choose a .bin firmware file.';
     if (file.name.toLowerCase().startsWith('firmware-initial'))
-        return 'Use firmware.bin for portal updates. firmware-initial.bin is for USB installation.';
-    if (file.size === 0) return 'The firmware file is empty. Choose firmware.bin from a release.';
+        return 'Use an application image for portal updates. Initial images are for USB installation.';
+    if (file.size === 0)
+        return 'The firmware file is empty. Choose an application image from a release.';
     return null;
 }
 

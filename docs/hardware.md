@@ -144,8 +144,13 @@ Installed adapter and original pull-up resistor positions after removal:
 
 <img src="assets/light-theme-i2c-hw-mod.jpg" alt="Modified board with the switchable pull-up adapter installed and original SDA and SCL pull-up resistors removed" width="480">
 
-Enable `CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS` under **Shower Monitor hardware**
-in `idf.py menuconfig` and build the firmware for the modified board. It defaults
+Use `firmware-initial-switched-i2c.bin` for initial USB installation or
+`firmware-switched-i2c.bin` for portal updates; see the [flashing guide](flashing.md).
+These release images enable the GPIO44 pull-up supply. Stock images leave it disabled.
+
+For source builds, enable `CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS` under
+**Shower Monitor hardware** in `idf.py menuconfig`, or use the
+`sdkconfig.defaults.switched-i2c` overlay with the shared defaults. It defaults
 off for unmodified boards. GPIO44 is marked RXD on the header; this modification
 repurposes UART0 RX. Native USB logging and flashing remain available through
 GPIO19/20.

@@ -169,6 +169,23 @@ test('Device drafts and selected firmware survive polling and navigation', async
     expect(device.posts).toHaveLength(0);
 });
 
+test('firmware file picker opens from a click or mobile tap', async ({ page, isMobile }) => {
+    const device = await installDevice(page);
+    await page.goto('/#device');
+    const input = page.getByLabel('Firmware file', { exact: true });
+    await expect(input).toBeEnabled();
+    const picking = page.waitForEvent('filechooser');
+    if (isMobile) await input.tap();
+    else await input.click();
+    const picker = await picking;
+    expect(picker.isMultiple()).toBe(false);
+    await picker.setFiles(image);
+    expect(await input.evaluate((element: HTMLInputElement) => element.files?.[0].name)).toBe(
+        'firmware.bin',
+    );
+    expect(device.uploads).toHaveLength(0);
+});
+
 test('firmware selection rejects missing, empty, non-binary and initial images, and respects cancellation', async ({
     page,
 }) => {
@@ -177,23 +194,32 @@ test('firmware selection rejects missing, empty, non-binary and initial images, 
     const form = page.getByRole('form', { name: 'Firmware update', exact: true });
     const submit = form.getByRole('button', { name: 'Install firmware', exact: true });
     await submit.click();
-    await expect(form.getByRole('status')).toHaveText('Choose a firmware.bin file first.');
+    await expect(form.getByRole('status')).toHaveText(
+        'Choose an application .bin file for your board.',
+    );
     for (const [file, message] of [
         [{ ...image, name: 'source.zip' }, 'Choose a .bin firmware file.'],
         [
             { ...image, name: 'firmware-initial.bin' },
-            'Use firmware.bin for portal updates. firmware-initial.bin is for USB installation.',
+            'Use an application image for portal updates. Initial images are for USB installation.',
+        ],
+        [
+            { ...image, name: 'firmware-initial-switched-i2c.bin' },
+            'Use an application image for portal updates. Initial images are for USB installation.',
         ],
         [
             { ...image, buffer: Buffer.alloc(0) },
-            'The firmware file is empty. Choose firmware.bin from a release.',
+            'The firmware file is empty. Choose an application image from a release.',
         ],
     ] as const) {
         await form.getByLabel('Firmware file', { exact: true }).setInputFiles(file);
         await submit.click();
         await expect(form.getByRole('status')).toHaveText(message);
     }
-    await form.getByLabel('Firmware file', { exact: true }).setInputFiles(image);
+    await form.getByLabel('Firmware file', { exact: true }).setInputFiles({
+        ...image,
+        name: 'firmware-switched-i2c.bin',
+    });
     page.once('dialog', (dialog) => dialog.dismiss());
     await submit.click();
     await expect(submit).toBeEnabled();
@@ -220,7 +246,10 @@ test('firmware sends raw bytes once, pauses polling, and waits for the installat
     ).toBeEnabled();
     await navigate(page, 'Device');
     const form = page.getByRole('form', { name: 'Firmware update', exact: true });
-    await form.getByLabel('Firmware file', { exact: true }).setInputFiles(image);
+    await form.getByLabel('Firmware file', { exact: true }).setInputFiles({
+        ...image,
+        name: 'firmware-switched-i2c.bin',
+    });
     page.once('dialog', (dialog) => dialog.accept());
     await form.getByRole('button', { name: 'Install firmware', exact: true }).click();
     await expect.poll(() => uploaded).toEqual(image.buffer);
