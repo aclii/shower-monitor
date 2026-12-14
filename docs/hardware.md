@@ -135,12 +135,14 @@ Fit two external **4.7 kΩ** resistors, sharing GPIO44 as their supply:
 | GPIO44 → SDA/GPIO47 | 12 → 10 |
 | GPIO44 → SCL/GPIO48 | 12 → 8 |
 
-The small adapter board below connects the shared resistor supply to **RXD**
-(GPIO44), with separate resistor connections to SDA and SCL.
+The prototype adapter board below connects the shared resistor supply to **RXD**
+(GPIO44), with separate resistor connections to SDA and SCL. The
+[manufactured adapter](#manufactured-adapter-board) combines these pull-ups with
+the light-sensor connection on one PCB.
 
 <img src="assets/i2c-hw-mod-pcb.jpg" alt="Switchable pull-up adapter board with two 4.7 kΩ resistors and RXD, SDA, and SCL connections annotated" width="480">
 
-Installed adapter and original pull-up resistor positions after removal:
+Installed prototype adapter and original pull-up resistor positions after removal:
 
 <img src="assets/light-theme-i2c-hw-mod.jpg" alt="Modified board with the switchable pull-up adapter installed and original SDA and SCL pull-up resistors removed" width="480">
 
@@ -159,6 +161,28 @@ The firmware holds GPIO44 high while awake and low in deep sleep, disables
 internal I2C pull-ups, and holds the audio output signals low while audio is off.
 The external resistors therefore pull SDA/SCL low during standby without
 drawing current from 3.3 V. PWR and ULP light wakeups operate normally.
+
+### Manufactured adapter board
+
+A manufactured PCB combines the light-sensor connection and optional switched
+I2C pull-ups on one adapter, replacing the two prototyping boards shown in the
+[assembly examples](#assembly-examples).
+
+To order a manufactured board, use the
+[Shower Monitor adapter board project on PCBWay](https://www.pcbway.com/project/shareproject/Shower_Monitor_adapter_board_97e638f7.html).
+
+The photos show the unpopulated PCB from both sides and an assembled example
+with header pins and two **4.7 kΩ** pull-up resistors fitted at **R1/R2**.
+The light-sensor connections are labelled **GND**, **VCC**, and **OUT**; follow
+the [light-sensor wiring](#added-light-sensor) above. Select any photo for a larger view.
+
+| PCB top and bottom | Assembled adapter |
+| --- | --- |
+| [<img src="assets/adapter-board-clean-top-bottom.jpg" alt="Manufactured adapter PCB top and bottom, showing R1/R2 footprints and labelled connections" width="320">](assets/adapter-board-clean-top-bottom.jpg) | [<img src="assets/adapter-board-assembled.jpg" alt="Adapter board assembled with header pins and two 4.7 kΩ I2C pull-up resistors" width="320">](assets/adapter-board-assembled.jpg) |
+
+For the switched pull-ups, complete the [GPIO44 modification](#optional-switched-i2c-pull-ups),
+including removing the original **R20/R70** resistors and installing the
+`switched-i2c` firmware variant.
 
 ### Larger battery
 
@@ -181,21 +205,29 @@ has been confirmed to fit so far.
 
 ## Assembly examples
 
-These completed assemblies show the electronics with the rear cover placed
-alongside the enclosure. The annotations identify the TEMT6000 sensor, speaker,
-light-sensor connection board, insulation, battery, and optional switched I2C
-pull-up board. Select either photo for a larger view.
+These assemblies show the electronics with the rear cover placed alongside
+both enclosure colours. Each example includes the manufactured adapter with
+switched I2C pull-ups, followed by an earlier prototype with component
+annotations. Select any photo for a larger view.
 
 ### Light enclosure
 
 This build uses the [higher-capacity 702535 battery](#larger-battery), mounted
 on the rear cover.
 
+[<img src="assets/light-theme-adapter-board-installed.jpg" alt="Manufactured adapter with I2C pull-up resistors installed in the white enclosure" width="640">](assets/light-theme-adapter-board-installed.jpg)
+
+Earlier prototype with separate adapter boards and component annotations:
+
 [<img src="assets/light-theme-assembly-view.jpg" alt="Open white enclosure with annotated electronics and the higher-capacity 702535 battery installed on the rear cover beside it" width="640">](assets/light-theme-assembly-view.jpg)
 
 ### Dark enclosure
 
 This build retains the original **502535, 400 mAh** battery on the rear cover.
+
+[<img src="assets/dark-theme-adapter-board-installed.jpg" alt="Manufactured adapter with I2C pull-up resistors installed in the black enclosure" width="640">](assets/dark-theme-adapter-board-installed.jpg)
+
+Earlier prototype with separate adapter boards and component annotations:
 
 [<img src="assets/dark-theme-assembly-view.jpg" alt="Open black enclosure with annotated electronics and the original 502535 battery installed on the rear cover beside it" width="640">](assets/dark-theme-assembly-view.jpg)
 
