@@ -74,6 +74,8 @@ bool ui_display_show_live_sectioned_info_compact(
     size_t section_count, const char *footer);
 bool ui_display_show_dashboard(const ui_display_dashboard_t *dashboard);
 bool ui_display_update_dashboard(const ui_display_dashboard_t *dashboard);
+/** Leave a power-on hint on the e-paper after shutdown. */
+bool ui_display_show_power_off(void);
 /** Show the reboot screen with a single 0-9 digit in the 10x font.
  *  Call after initialization on the application task. The initial frame uses a
  *  full refresh and leaves the panel awake for subsequent digit updates.

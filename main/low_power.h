@@ -5,11 +5,18 @@
 
 #include "esp_err.h"
 
-/** Assert the battery power latch and keep it active during automatic light
- *  sleep. Call immediately after releasing deep-sleep GPIO holds, before other
- *  peripheral initialization. Returns the first GPIO error to the caller.
+/** Assert and hold the battery latch high through operation and sleep.
+ *  Call first on every boot, before releasing any deep-sleep GPIO holds.
+ *  Returns the first GPIO error to the caller.
  */
 esp_err_t low_power_init_battery_latch(void);
+
+/** Deassert BAT_Control as the final step of an intentional shutdown.
+ *  Call after latch initialization, once writes are complete and PWR is
+ *  released. Power may disappear before this returns. With USB connected,
+ *  ESP_OK means the battery latch was released. Never call for standby.
+ */
+esp_err_t low_power_release_battery_latch(void);
 
 /* Keep the board's active-low LED on while the main application is awake. */
 esp_err_t low_power_init_awake_indicator(void);
@@ -28,6 +35,12 @@ void low_power_stop_light_monitor(void);
 
 /* Enter deep sleep with ULP sampling and only the PWR button as button wake. */
 esp_err_t low_power_enter_light_standby(void);
+
+/** Release the battery latch and sleep with only PWR wake if USB supplies
+ *  power. Call with PWR released after completing writes and display updates.
+ *  Returns only on error. Restart to restore the peripherals in that case.
+ */
+esp_err_t low_power_shutdown(void);
 
 typedef struct {
     uint16_t last_raw;

@@ -12,6 +12,9 @@ typedef enum {
 typedef enum {
     APP_MENU_REQUEST_NONE = 0,
     APP_MENU_REQUEST_EXIT,
+    APP_MENU_REQUEST_RECOVERY,
+    APP_MENU_REQUEST_REBOOT,
+    APP_MENU_REQUEST_SHUTDOWN,
 } app_menu_request_t;
 
 /** Open Settings. Selections persist per menu; entering a submenu starts at 0.
@@ -31,8 +34,8 @@ void app_menu_close(void);
  */
 bool app_menu_is_open(void);
 /** Handle a debounced short press. Closed menus return NONE without action.
- *  EXIT leaves the menu open until the application completes its recovery
- *  transition and calls close; failures can therefore be retried.
+ *  Exit and power actions leave the menu open until the application handles
+ *  the request. The menu never resets the CPU or switches off power itself.
  */
 app_menu_request_t app_menu_handle_button(app_menu_button_t button);
 /** Run periodic diagnostics when due. Call once per application-loop pass. */

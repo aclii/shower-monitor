@@ -25,7 +25,7 @@ static esp_lcd_panel_handle_t s_display_panel;
 
 void display_service_reboot(void)
 {
-    ESP_LOGI(TAG, "PWR held for 5 seconds; starting reboot countdown");
+    ESP_LOGI(TAG, "Starting reboot countdown");
     if (!ui_display_show_reboot_countdown(COUNTDOWN_SECONDS)) {
         ESP_LOGW(TAG, "Countdown display unavailable; rebooting now");
     } else {

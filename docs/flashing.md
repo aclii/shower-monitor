@@ -57,9 +57,10 @@ in other guides.
    hardware, from the desired GitHub release. Read its release notes for any
    required setup changes.
 2. Wake the device with **PWR** and open its portal over home Wi-Fi. Find the
-   address on the device under **Settings → Device info**. Recovery mode also
-   provides portal access. On a phone, use your normal Safari or Chrome browser;
-   the automatic Wi-Fi setup window may not support file selection.
+   address under **Settings → Device info**. If home Wi-Fi is unavailable,
+   select **Settings → Power → Recovery** and join the displayed network.
+   On a phone, use Safari or Chrome because the automatic Wi-Fi setup window
+   may not support file selection.
 3. In **Device → Firmware update**, choose the matching application image and
    click **Install firmware**.
    Keep the device powered and the browser tab open until installation is confirmed.

@@ -24,7 +24,8 @@ Press **PWR (ACTIVE MODE)** to leave recovery and close the setup AP and captive
 DNS. The portal stays available over home Wi-Fi at the address shown on the device
 under **Settings → Device info**, but is unavailable during deep sleep.
 
-To reopen recovery without erasing settings, hold **PWR during reset**.
+To reopen recovery without erasing settings, select **Settings → Power → Recovery**
+or hold **PWR during reset**.
 
 The portal uses HTTP without application authentication, and MQTT uses plain
 TCP. These interfaces are intended for a trusted local network.
@@ -93,8 +94,10 @@ The arrows shrink from four to one in approximate quarter steps. Either side
 reaching zero ends the session at the next applicable check. Both indicators
 are hidden when no session is active. The last result stays visible in standby.
 
-From the dashboard, press **BOOT** to open this menu. Use **BOOT** to move to
-the next item and **PWR** to select; follow each page's footer for other actions.
+### Settings menu
+
+From the dashboard, press **BOOT** to open Settings. Press **BOOT** to move
+to the next item and **PWR** to select it. **Back** returns to the parent menu.
 
 ```text
 Settings
@@ -114,15 +117,27 @@ Settings
 │   ├── Beep
 │   └── Back
 ├── Device info
-├── Reboot / Recovery
+├── Power
+│   ├── Recovery
+│   ├── Reboot
+│   ├── Shutdown
+│   └── Back
 └── Exit
 ```
 
 **Reset profiles** asks for confirmation, then clears the quiet baseline,
 recorded examples, and trained classifier. **Device info** shows firmware,
 clock, battery, room conditions, Wi-Fi, MQTT, and meter details.
-**Reboot / Recovery** shows the button instructions for restarting and entering
-recovery. **Exit** returns to the dashboard.
+**Exit** returns to the dashboard.
+
+**Settings → Power** offers three actions. Each ends any active session and
+saves the result if a meter baseline is available.
+
+- **Recovery** restarts directly into Wi-Fi setup for this boot only.
+- **Reboot** starts the five-second restart countdown.
+- **Shutdown** switches off battery power without requiring calibration.
+  With USB connected, the device sleeps until you press **PWR**. Room light
+  cannot wake it. The e-paper shows **POWERED OFF** until the next startup.
 
 ## Controls and session behavior
 
@@ -132,8 +147,9 @@ recovery. **Exit** returns to the dashboard.
 | Dashboard | Enter standby; finish an active session first | Open Settings |
 | Menu | Select the highlighted item | Move to the next item |
 | Detail or recording page | Follow the footer action | Follow the footer action / return |
-| Standby error | Return to the previous view | Open Settings |
-| Deep sleep | Wake and stay awake | Does not wake the device |
+| Standby or power error | Return to the previous view | Open Settings |
+| Standby | Wake and stay awake | Does not wake the device |
+| Powered off | Turn on | No effect |
 
 Hold PWR for five seconds to start the reboot countdown. To enter recovery
 afterward, hold PWR as the device restarts.

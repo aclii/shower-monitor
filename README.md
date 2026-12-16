@@ -33,9 +33,9 @@ dark themes. Select either image for a larger view.
 | --- | --- |
 | [<img src="docs/assets/light-theme-web-ui.png" alt="Shower Monitor web portal overview in the light theme" width="360">](docs/assets/light-theme-web-ui.png) | [<img src="docs/assets/dark-theme-web-ui.png" alt="Shower Monitor web portal overview in the dark theme" width="360">](docs/assets/dark-theme-web-ui.png) |
 
-See the [device dashboard and menu map](docs/setup.md#dashboard-and-device-menus)
-for the display indicators and on-device controls, and the
-[portal page guide](docs/setup.md#portal-settings-and-defaults) for configuration.
+See the [dashboard indicators](docs/setup.md#dashboard-and-device-menus),
+[Settings menu](docs/setup.md#settings-menu), and
+[web portal guide](docs/setup.md#portal-settings-and-defaults).
 
 ## Hardware
 
@@ -106,9 +106,9 @@ calibrations.** Use the matching application image through the portal for normal
 
 The portal remains available at `http://DEVICE_IP/` over home Wi-Fi while the
 device is awake. Find the address on the device under **Settings → Device info**.
-To reopen recovery, hold **PWR during reset**. See the
-[setup and operation guide](docs/setup.md) for calibration, controls, defaults,
-and troubleshooting.
+To reopen recovery, select **Settings → Power → Recovery** or hold **PWR during
+reset**. See the [setup and operation guide](docs/setup.md) for calibration,
+controls, defaults, and troubleshooting.
 
 ## Measurement limits
 

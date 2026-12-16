@@ -1521,6 +1521,23 @@ bool ui_display_update_dashboard(const ui_display_dashboard_t *dashboard)
     return last_refresh_succeeded;
 }
 
+bool ui_display_show_power_off(void)
+{
+    if (!initialized) {
+        return false;
+    }
+    lv_obj_t *heading = prepare_screen("POWERED OFF");
+    lv_obj_align(heading, LV_ALIGN_CENTER, 0, -12);
+    lv_obj_t *hint = create_centered_rich_label(
+        lv_disp_get_scr_act(lv_display), "⏻ POWER ON", &pixel_font_1x,
+        UI_DISPLAY_WIDTH - 20, lv_color_black());
+    lv_obj_align(hint, LV_ALIGN_CENTER, 0, 12);
+
+    last_refresh_succeeded = true;
+    lv_refr_now(lv_display);
+    return last_refresh_succeeded;
+}
+
 bool ui_display_show_reboot_countdown(unsigned int seconds_remaining)
 {
     if (!initialized || seconds_remaining > 9U) {

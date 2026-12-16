@@ -80,12 +80,12 @@ whether the sensor reading increases or decreases when the light is switched on.
 
 The sensor is powered only while sampling. Both the main CPU and ULP allow it
 to settle and average the readings.
-ADC1 is shared with battery sensing; ownership is transferred to the ULP before
-deep sleep and restored after it stops.
+ADC1 is shared with battery sensing. The ULP takes over ADC1 during standby.
 
 ## Power and bus constraints
 
-- Assert the GPIO17 battery latch at startup and hold it through deep sleep.
+- Hold the GPIO17 battery latch high through standby and wake. Only
+  **Settings → Power → Shutdown** releases it. USB can still power the board.
 - GPIO42 controls the audio rail. Serialize audio and shared I2C work through
   their owning services; honor rail settling and shutdown.
 - The onboard microphone reaches the CPU through ES8311/I2S. The ULP cannot

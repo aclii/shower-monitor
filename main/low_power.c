@@ -41,11 +41,14 @@ esp_err_t low_power_init_battery_latch(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
-    esp_err_t err = gpio_config(&latch_config);
+    /* Preload high before enabling the output on cold boot. Releasing the
+     * hold on wake caused a brief low pulse on BAT_Control, even with the
+     * output preloaded. Keep the pad held until intentional shutdown. */
+    esp_err_t err = gpio_set_level(BOARD_BATTERY_POWER_LATCH_GPIO, 1);
     if (err != ESP_OK) {
         return err;
     }
-    err = gpio_set_level(BOARD_BATTERY_POWER_LATCH_GPIO, 1);
+    err = gpio_config(&latch_config);
     if (err != ESP_OK) {
         return err;
     }
@@ -56,9 +59,24 @@ esp_err_t low_power_init_battery_latch(void)
     if (err != ESP_OK) {
         return err;
     }
+    err = gpio_hold_en(BOARD_BATTERY_POWER_LATCH_GPIO);
+    if (err != ESP_OK) {
+        return err;
+    }
     ESP_LOGI(TAG, "Battery power latch asserted on GPIO%d",
              (int)BOARD_BATTERY_POWER_LATCH_GPIO);
     return ESP_OK;
+}
+
+esp_err_t low_power_release_battery_latch(void)
+{
+    /* Stage the low level while the pad still drives high. Releasing the
+     * hold applies it and may immediately remove power. */
+    esp_err_t err = gpio_set_level(BOARD_BATTERY_POWER_LATCH_GPIO, 0);
+    if (err != ESP_OK) {
+        return err;
+    }
+    return gpio_hold_dis(BOARD_BATTERY_POWER_LATCH_GPIO);
 }
 
 esp_err_t low_power_init_awake_indicator(void)
@@ -244,13 +262,12 @@ void low_power_stop_light_monitor(void)
     restore_main_adc();
 }
 
-esp_err_t low_power_enter_light_standby(void)
+static esp_err_t prepare_deep_sleep(bool enable_light_wake)
 {
     const uint64_t button_mask = 1ULL << BOARD_BUTTON_POWER_GPIO;
 
-    /* Automatic light sleep can leave its RTC timer wake source configured.
-     * Deep standby must start with a clean source mask, then enable only ULP
-     * and the PWR button via EXT1. */
+    /* Drop automatic light sleep's timer and GPIO wake sources. Both modes
+     * wake on PWR, but only standby should wake on a light reading. */
     esp_err_t err = esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     if (err != ESP_OK)
         return err;
@@ -272,9 +289,11 @@ esp_err_t low_power_enter_light_standby(void)
     err = esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
     if (err != ESP_OK)
         return err;
-    err = esp_sleep_enable_ulp_wakeup();
-    if (err != ESP_OK)
-        return err;
+    if (enable_light_wake) {
+        err = esp_sleep_enable_ulp_wakeup();
+        if (err != ESP_OK)
+            return err;
+    }
     err = esp_sleep_enable_ext1_wakeup_io(button_mask, ESP_EXT1_WAKEUP_ANY_LOW);
     if (err != ESP_OK)
         return err;
@@ -284,13 +303,6 @@ esp_err_t low_power_enter_light_standby(void)
     if (err != ESP_OK)
         return err;
 #endif
-
-    err = gpio_set_level(BOARD_BATTERY_POWER_LATCH_GPIO, 1);
-    if (err != ESP_OK)
-        return err;
-    err = gpio_hold_en(BOARD_BATTERY_POWER_LATCH_GPIO);
-    if (err != ESP_OK)
-        return err;
 
     err = gpio_set_level(BOARD_AWAKE_LED_GPIO, 1);
     if (err != ESP_OK)
@@ -311,6 +323,15 @@ esp_err_t low_power_enter_light_standby(void)
     }
 
     gpio_deep_sleep_hold_en();
+    return ESP_OK;
+}
+
+esp_err_t low_power_enter_light_standby(void)
+{
+    const esp_err_t err = prepare_deep_sleep(true);
+    if (err != ESP_OK) {
+        return err;
+    }
 
     ESP_LOGI(TAG,
              "Entering deep sleep; GPIO%d awake LED off, ULP watches "
@@ -318,17 +339,23 @@ esp_err_t low_power_enter_light_standby(void)
              (int)BOARD_AWAKE_LED_GPIO, (int)BOARD_LIGHT_SENSOR_ADC_CHANNEL,
              (int)BOARD_BUTTON_POWER_GPIO);
     esp_deep_sleep_start();
+}
 
-    gpio_deep_sleep_hold_dis();
-    (void)gpio_hold_dis(BOARD_BATTERY_POWER_LATCH_GPIO);
-    (void)gpio_hold_dis(BOARD_AWAKE_LED_GPIO);
-    (void)gpio_set_level(BOARD_AWAKE_LED_GPIO, 0);
-    const esp_err_t restore_err = board_i2c_init();
-    if (restore_err != ESP_OK) {
-        ESP_LOGE(TAG, "Could not restore I2C after sleep failure: %s",
-                 esp_err_to_name(restore_err));
+esp_err_t low_power_shutdown(void)
+{
+    const esp_err_t err = prepare_deep_sleep(false);
+    if (err != ESP_OK) {
+        return err;
     }
-    return ESP_FAIL;
+
+    ESP_LOGI(TAG,
+             "Releasing battery latch; PWR wake only if USB supplies power");
+    const esp_err_t release_err = low_power_release_battery_latch();
+    if (release_err != ESP_OK) {
+        return release_err;
+    }
+    /* USB can supply VSYS independently of BAT_Control. */
+    esp_deep_sleep_start();
 }
 
 void low_power_get_light_state(low_power_light_state_t *state)

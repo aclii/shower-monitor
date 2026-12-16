@@ -3,14 +3,14 @@
 ## Ownership and execution
 
 The application task in [main.c](../main/main.c) owns startup policy, buttons,
-session scheduling, and transitions between recovery, active mode, and standby.
+session scheduling, mode changes, and shutdown.
 Blocking display, audio, and shared-rail operations run serially on this task.
 
 MQTT, Wi-Fi, SNTP, and HTTP run in their own service contexts. Callbacks update
 protected state or notify the application task; they do not render LVGL or
 capture audio. Configuration modules initialize before HTTP starts, use mutexes,
 and notify readers only after successful persistence. The ULP light monitor
-runs independently while the main CPU is in deep sleep.
+runs independently during standby.
 
 Public headers define initialization order, task context, blocking behavior,
 ownership, and failure semantics.
@@ -43,8 +43,10 @@ flowchart TD
     Finish --> Standby
 ```
 
-Startup chooses recovery when Wi-Fi credentials are absent or PWR is held
-during reset. PWR leaves recovery without requiring completed calibration;
+Startup opens recovery when Wi-Fi credentials are absent, PWR is held
+during reset, or the user selects **Settings → Power → Recovery**. The menu request
+is stored in RTC memory, accepted only after a software reset and cleared
+on every boot. PWR leaves recovery without requiring completed calibration;
 BOOT is ignored until active mode. The AP and captive DNS stop on exit;
 HTTP remains available over home Wi-Fi while awake.
 Manual standby checks light calibration, sound readiness, and meter configuration.
@@ -147,8 +149,15 @@ The exact encodings and validation rules live in the owning source modules.
 
 ## Power and network constraints
 
-Assert the battery latch before other peripherals and retain it through deep
-sleep. Audio power initialization precedes shared I2C setup; peripheral power
+Hold GPIO17 (BAT_Control) high from startup through sleep and wake. Releasing
+the hold on wake produced a brief low pulse even with the output preloaded high.
+The [Power submenu](setup.md#settings-menu) offers Recovery, Reboot, and
+Shutdown. These actions stop the web portal and finish any active session before
+restarting or shutting down. Shutdown updates the e-paper, waits for PWR
+release and calls `low_power_release_battery_latch()`. If USB still supplies
+power, the CPU enters deep sleep with only PWR wake enabled.
+
+Audio power initialization precedes shared I2C setup; peripheral power
 and shared I2C operations are serialized on the application task. Audio work
 holds power-management locks; station Wi-Fi uses modem power saving. Recovery
 holds an awake lock to keep its AP responsive.

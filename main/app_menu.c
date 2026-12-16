@@ -37,13 +37,13 @@ typedef enum {
     MENU_PAGE_SOUND_PROFILES,
     MENU_PAGE_TESTING,
     MENU_PAGE_CLASSIFIER_TEST,
+    MENU_PAGE_POWER,
     MENU_PAGE_COUNT,
 } menu_page_t;
 
 typedef enum {
     MENU_VIEW_CLOSED = 0,
     MENU_VIEW_LIST,
-    MENU_VIEW_REBOOT_INFO,
     MENU_VIEW_LIGHT_SENSOR,
     MENU_VIEW_BEEP_TEST,
     MENU_VIEW_DEVICE_INFO,
@@ -64,7 +64,9 @@ typedef enum {
     MENU_ACTION_OPEN_SUBMENU,
     MENU_ACTION_EXIT,
     MENU_ACTION_DEVICE_INFO,
-    MENU_ACTION_REBOOT_INFO,
+    MENU_ACTION_RECOVERY,
+    MENU_ACTION_REBOOT,
+    MENU_ACTION_SHUTDOWN,
     MENU_ACTION_LIGHT_SENSOR,
     MENU_ACTION_BEEP_TEST,
     MENU_ACTION_PERIODIC_TEST,
@@ -86,7 +88,7 @@ static const menu_item_t s_settings_items[] = {
     {"Sound profiles", MENU_ACTION_OPEN_SUBMENU, MENU_PAGE_SOUND_PROFILES},
     {"Testing", MENU_ACTION_OPEN_SUBMENU, MENU_PAGE_TESTING},
     {"Device info", MENU_ACTION_DEVICE_INFO, 0},
-    {"Reboot / Recovery", MENU_ACTION_REBOOT_INFO, 0},
+    {"Power", MENU_ACTION_OPEN_SUBMENU, MENU_PAGE_POWER},
     {"Exit", MENU_ACTION_EXIT, 0},
 };
 static const menu_item_t s_sound_profile_items[] = {
@@ -108,6 +110,12 @@ static const menu_item_t s_classifier_test_items[] = {
     {"Periodic test", MENU_ACTION_PERIODIC_TEST, 0},
     {"Back", MENU_ACTION_OPEN_PAGE, MENU_PAGE_TESTING},
 };
+static const menu_item_t s_power_items[] = {
+    {"Recovery", MENU_ACTION_RECOVERY, 0},
+    {"Reboot", MENU_ACTION_REBOOT, 0},
+    {"Shutdown", MENU_ACTION_SHUTDOWN, 0},
+    {"Back", MENU_ACTION_OPEN_PAGE, MENU_PAGE_SETTINGS},
+};
 static const menu_page_descriptor_t s_pages[MENU_PAGE_COUNT] = {
     [MENU_PAGE_SETTINGS] = {"Settings", s_settings_items,
                             ARRAY_SIZE(s_settings_items)},
@@ -117,12 +125,14 @@ static const menu_page_descriptor_t s_pages[MENU_PAGE_COUNT] = {
                            ARRAY_SIZE(s_testing_items)},
     [MENU_PAGE_CLASSIFIER_TEST] = {"Sound classifier", s_classifier_test_items,
                                    ARRAY_SIZE(s_classifier_test_items)},
+    [MENU_PAGE_POWER] = {"Power", s_power_items, ARRAY_SIZE(s_power_items)},
 };
 
 /* The renderer retains the pointer array until the next screen is shown. */
 static const char *s_menu_labels[ARRAY_SIZE(s_sound_profile_items)];
 _Static_assert(ARRAY_SIZE(s_settings_items) <= ARRAY_SIZE(s_menu_labels) &&
                    ARRAY_SIZE(s_testing_items) <= ARRAY_SIZE(s_menu_labels) &&
+                   ARRAY_SIZE(s_power_items) <= ARRAY_SIZE(s_menu_labels) &&
                    ARRAY_SIZE(s_classifier_test_items) <=
                        ARRAY_SIZE(s_menu_labels),
                "menu label storage must fit every page");
@@ -141,28 +151,6 @@ static void update_train_classifier_page(const char *status,
                                          bool open_screen);
 static void show_train_classifier_page(void);
 static const char *periodic_test_result(const sound_detection_result_t *match);
-
-static void show_reboot_recovery_info(void)
-{
-    static const char *const reboot_lines[] = {
-        "Hold ⏻ for 5 seconds",
-        "to reboot",
-    };
-    static const char *const recovery_lines[] = {
-        "Hold ⏻ while powering on",
-        "to enter recovery",
-    };
-    const ui_display_info_section_t sections[] = {
-        {"Reboot", reboot_lines,
-         sizeof(reboot_lines) / sizeof(reboot_lines[0])},
-        {"Recovery", recovery_lines,
-         sizeof(recovery_lines) / sizeof(recovery_lines[0])},
-    };
-    (void)ui_display_show_sectioned_info("REBOOT / RECOVERY", sections,
-                                         sizeof(sections) / sizeof(sections[0]),
-                                         "⚙ BACK");
-    s_view = MENU_VIEW_REBOOT_INFO;
-}
 
 static void show_light_sensor_page(void)
 {
@@ -946,9 +934,12 @@ static app_menu_request_t select_menu_item(void)
     case MENU_ACTION_DEVICE_INFO:
         show_device_info_page();
         break;
-    case MENU_ACTION_REBOOT_INFO:
-        show_reboot_recovery_info();
-        break;
+    case MENU_ACTION_RECOVERY:
+        return APP_MENU_REQUEST_RECOVERY;
+    case MENU_ACTION_REBOOT:
+        return APP_MENU_REQUEST_REBOOT;
+    case MENU_ACTION_SHUTDOWN:
+        return APP_MENU_REQUEST_SHUTDOWN;
     case MENU_ACTION_LIGHT_SENSOR:
         show_light_sensor_page();
         break;
@@ -1036,7 +1027,6 @@ app_menu_request_t app_menu_handle_button(app_menu_button_t button)
             execute_pending_sound_action();
             break;
         case MENU_VIEW_SOUND_RESULT:
-        case MENU_VIEW_REBOOT_INFO:
             show_menu_page(s_active_menu_page);
             break;
         default:

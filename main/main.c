@@ -30,6 +30,7 @@
 
 #include "driver/gpio.h"
 #include "driver/rtc_io.h"
+#include "esp_attr.h"
 #include "esp_chip_info.h"
 #include "esp_err.h"
 #include "esp_ota_ops.h"
@@ -43,6 +44,7 @@
 #include "freertos/task.h"
 
 #define BUTTON_DEBOUNCE_MS 40U
+#define RECOVERY_BOOT_MAGIC 0x52454356U
 
 static const char *TAG = "shower_monitor";
 
@@ -52,7 +54,7 @@ static volatile bool s_power_button_irq_pending;
 
 static bool s_recovery_screen_open;
 static bool s_recovery_power_lock_held;
-static bool s_standby_error_open;
+static bool s_power_error_open;
 static bool s_session_active;
 static session_tracker_t s_session_tracker;
 static last_session_t s_last_session;
@@ -71,6 +73,9 @@ static session_timing_config_t s_active_session_timing = {
     .meter_idle_timeout_seconds = SESSION_METER_IDLE_TIMEOUT_DEFAULT_SECONDS,
 };
 static uint32_t s_app_wakeup_causes;
+/* One software restart only. Keep this outside NVS so a power loss cannot
+ * leave recovery enabled on subsequent boots. */
+static RTC_NOINIT_ATTR volatile uint32_t s_recovery_boot_request;
 
 static bool refresh_dashboard(bool wake_up_action);
 
@@ -204,7 +209,7 @@ static uint32_t current_session_elapsed_seconds(void)
 
 static bool dashboard_updates_suppressed(void)
 {
-    return s_recovery_screen_open || s_standby_error_open || app_menu_is_open();
+    return s_recovery_screen_open || s_power_error_open || app_menu_is_open();
 }
 
 static ui_display_dashboard_t make_dashboard(bool wake_up_action)
@@ -370,7 +375,7 @@ static session_tracker_event_t read_session_meter(TickType_t now)
     return event;
 }
 
-static void finish_water_session(bool save_reading)
+static void complete_water_session(bool save_reading)
 {
     if (!s_session_active) {
         return;
@@ -401,6 +406,11 @@ static void finish_water_session(bool save_reading)
     }
     s_session_active = false;
     s_session_tracker.baseline_valid = false;
+}
+
+static void finish_session_and_enter_standby(bool save_reading)
+{
+    complete_water_session(save_reading);
     update_dashboard_live();
     enter_light_standby();
 }
@@ -481,7 +491,7 @@ static void poll_water_session(void)
         ESP_LOGI(TAG, "Ending water session: sound quiet=%s, meter idle=%s",
                  sound_quiet_timeout ? "yes" : "no",
                  meter_idle_timeout ? "yes" : "no");
-        finish_water_session(s_session_tracker.baseline_valid);
+        finish_session_and_enter_standby(s_session_tracker.baseline_valid);
     } else if (due.meter_check || due.sound_check) {
         /* Elapsed time and exit indicators advance even if MQTT is silent
          * or repeats the same value. Coincident checks share one refresh. */
@@ -489,9 +499,9 @@ static void poll_water_session(void)
     }
 }
 
-static void show_standby_error(const char *reason,
-                               const char *action_first_line,
-                               const char *action_second_line)
+static void show_power_error(const char *title, const char *reason,
+                             const char *action_first_line,
+                             const char *action_second_line)
 {
     const char *const lines[] = {
         reason,
@@ -499,12 +509,19 @@ static void show_standby_error(const char *reason,
         action_first_line,
         action_second_line,
     };
-    s_standby_error_open = true;
-    if (!ui_display_show_info("STANDBY BLOCKED", lines,
-                              sizeof(lines) / sizeof(lines[0]),
+    s_power_error_open = true;
+    if (!ui_display_show_info(title, lines, sizeof(lines) / sizeof(lines[0]),
                               "⏻ BACK  ⚙ SETTINGS")) {
-        ESP_LOGW(TAG, "Could not display standby error");
+        ESP_LOGW(TAG, "Could not display power error");
     }
+}
+
+static void show_standby_error(const char *reason,
+                               const char *action_first_line,
+                               const char *action_second_line)
+{
+    show_power_error("STANDBY BLOCKED", reason, action_first_line,
+                     action_second_line);
 }
 
 static bool standby_requirements_ready(bool require_meter)
@@ -630,7 +647,7 @@ rearm_light_monitor_after_ulp_wake(const low_power_light_state_t *light_state)
 
 static void open_settings_menu(void)
 {
-    s_standby_error_open = false;
+    s_power_error_open = false;
     app_menu_open();
 }
 
@@ -639,10 +656,60 @@ static void handle_boot_short_press(void)
     if (s_recovery_screen_open) {
         return;
     }
-    if (s_standby_error_open || !app_menu_is_open()) {
+    if (s_power_error_open || !app_menu_is_open()) {
         open_settings_menu();
     } else {
         (void)app_menu_handle_button(APP_MENU_BUTTON_BOOT);
+    }
+}
+
+static void handle_menu_request(app_menu_request_t request)
+{
+    if (request == APP_MENU_REQUEST_NONE) {
+        return;
+    }
+    if (request == APP_MENU_REQUEST_EXIT) {
+        app_menu_close();
+        (void)refresh_dashboard(false);
+        return;
+    }
+
+    /* Drain any portal writes before saving the session and switching off
+     * or restarting. Keep the menu available if the server cannot stop. */
+    const esp_err_t err = config_web_stop();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Could not stop configuration portal: %s",
+                 esp_err_to_name(err));
+        show_power_error("POWER BLOCKED", "Portal could not stop.",
+                         "Finish any web updates", "and try again.");
+        return;
+    }
+    complete_water_session(true);
+
+    if (request == APP_MENU_REQUEST_RECOVERY) {
+        ui_display_power_down();
+        s_recovery_boot_request = RECOVERY_BOOT_MAGIC;
+        esp_restart();
+    }
+    if (request == APP_MENU_REQUEST_REBOOT) {
+        display_service_reboot();
+    }
+    if (request == APP_MENU_REQUEST_SHUTDOWN) {
+        if (!ui_display_show_power_off()) {
+            ESP_LOGW(TAG, "Could not refresh the power-off screen");
+        }
+        ui_display_power_down();
+        /* A second press during refresh can keep battery power on and
+         * immediately wake the board again on USB. */
+        active_power_acquire();
+        while (gpio_get_level(BOARD_BUTTON_POWER_GPIO) == 0) {
+            vTaskDelay(pdMS_TO_TICKS(BUTTON_DEBOUNCE_MS));
+        }
+        const esp_err_t shutdown_err = low_power_shutdown();
+        active_power_release();
+        ESP_LOGE(TAG, "Shutdown failed: %s; restarting",
+                 esp_err_to_name(shutdown_err));
+        esp_restart();
     }
 }
 
@@ -656,26 +723,21 @@ static void handle_power_short_press(void)
         }
         return;
     }
-    if (s_standby_error_open) {
+    if (s_power_error_open) {
         if (app_menu_is_open()) {
             app_menu_show_current_page();
-            s_standby_error_open = false;
+            s_power_error_open = false;
         } else if (refresh_dashboard(false)) {
-            s_standby_error_open = false;
+            s_power_error_open = false;
         }
         return;
     }
     if (app_menu_is_open()) {
-        const app_menu_request_t request =
-            app_menu_handle_button(APP_MENU_BUTTON_POWER);
-        if (request == APP_MENU_REQUEST_EXIT) {
-            app_menu_close();
-            (void)refresh_dashboard(false);
-        }
+        handle_menu_request(app_menu_handle_button(APP_MENU_BUTTON_POWER));
         return;
     }
     if (s_session_active) {
-        finish_water_session(true);
+        finish_session_and_enter_standby(true);
     } else if (standby_requirements_ready(true)) {
         enter_light_standby();
     }
@@ -877,6 +939,13 @@ static void run_application_loop(void)
 
 void app_main(void)
 {
+    /* On battery, PWR supplies power only until the latch takes over. */
+    ESP_ERROR_CHECK(low_power_init_battery_latch());
+    const bool recovery_requested =
+        esp_reset_reason() == ESP_RST_SW &&
+        s_recovery_boot_request == RECOVERY_BOOT_MAGIC;
+    s_recovery_boot_request = 0;
+
     /* Keep the RTC and system clock in UTC. The configured timezone is only
      * used when formatting times for display. */
     setenv("TZ", "UTC0", 1);
@@ -884,15 +953,10 @@ void app_main(void)
 
     s_app_wakeup_causes = esp_sleep_get_wakeup_causes();
 
-    /* Release the deep-sleep hold before reconfiguring the battery latch. */
     gpio_deep_sleep_hold_dis();
     (void)gpio_hold_dis(BOARD_LIGHT_SENSOR_POWER_GPIO);
     (void)gpio_hold_dis(BOARD_DISPLAY_POWER_GPIO);
     (void)gpio_hold_dis(BOARD_AUDIO_POWER_GPIO);
-    (void)gpio_hold_dis(BOARD_BATTERY_POWER_LATCH_GPIO);
-    /* PWR only supplies power while held. Assert BAT_Control before
-     * doing other work so battery power remains on after PWR is released. */
-    ESP_ERROR_CHECK(low_power_init_battery_latch());
     ESP_ERROR_CHECK(low_power_init_awake_indicator());
     active_power_init();
     esp_chip_info_t chip_info;
@@ -1006,10 +1070,12 @@ void app_main(void)
      */
     vTaskDelay(pdMS_TO_TICKS(50));
     const bool force_setup_ap =
-        gpio_get_level(BOARD_BUTTON_POWER_GPIO) == 0 &&
-        (s_app_wakeup_causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) == 0U;
+        recovery_requested ||
+        (gpio_get_level(BOARD_BUTTON_POWER_GPIO) == 0 &&
+         (s_app_wakeup_causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) == 0U);
     if (force_setup_ap) {
-        ESP_LOGI(TAG, "PWR held at startup; opening Wi-Fi setup mode");
+        ESP_LOGI(TAG, "Opening Wi-Fi setup mode by %s",
+                 recovery_requested ? "menu request" : "PWR button");
     }
 
     bool setup_mode = false;
