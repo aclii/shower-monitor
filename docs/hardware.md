@@ -186,10 +186,11 @@ including removing the original **R20/R70** resistors and installing the
 
 ### Larger battery
 
-The supplied battery is a **502535, 400 mAh** cell. A **702535, 700 mAh** cell
-has been tested and fits the project enclosure. Use a compatible single-cell
-Li-ion/LiPo battery rated for 4.2 V charging, and check connector polarity and
-enclosure clearance before fitting it.
+The supplied battery is a **502535, 400 mAh** cell. Both the **702535 (700 mAh)**
+and **802535 (800 mAh)** replacements have been tested and fit the enclosure.
+
+Use a compatible single-cell Li-ion/LiPo battery rated for 4.2 V charging, and
+check connector polarity and enclosure clearance before fitting it.
 
 The board sets charging current to **200 mA** through R35 (820 kΩ), as shown in
 the [board schematic](https://github.com/waveshareteam/ESP32-S3-ePaper-1.54/blob/main/04_Hardware/Schematics/ESP32-S3-Touch-ePaper-1.54-Schematic.pdf).
@@ -198,10 +199,6 @@ specifies a typical **130 mA charge termination current**. This relatively high
 cutoff for the small stock battery can leave it slightly undercharged. A larger
 cell is expected to reduce that effect and extend battery life; the charger's
 termination threshold remains unchanged.
-
-Thicker batteries with higher capacities are planned for testing to improve
-the final charge level and time between charges. Only the 702535 replacement
-has been confirmed to fit so far.
 
 ## Assembly examples
 
