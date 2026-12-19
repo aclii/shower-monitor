@@ -11,6 +11,12 @@
 /** esp_codec_dev expects the ES8311 address in shifted 8-bit format. */
 #define BOARD_ES8311_I2C_ADDRESS_8BIT (BOARD_ES8311_I2C_ADDRESS << 1)
 
+/** Enable the optional pull-up supply without starting any I2C traffic.
+ *  Call after active_power_init() with the bus idle. Repeated calls are safe.
+ *  Returns the GPIO error on failure. Unmodified boards require no action.
+ */
+esp_err_t board_i2c_enable_pullups(void);
+
 /** Create the shared I2C0 bus and probe the expected board devices.
  *  Call from the application task after enabling the audio power rail.
  *  Repeated calls reuse the bus and skip probing. Bus creation errors are

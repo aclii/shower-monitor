@@ -129,6 +129,21 @@ int main(int argc, char **argv)
     assert(board_i2c_get_bus() == NULL);
     assert(board_i2c_prepare_standby() == ESP_ERR_INVALID_STATE);
 
+#ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
+    /* Deep sleep leaves GPIO44 held low until audio startup. */
+    held = true;
+    fail_level = true;
+    assert(board_i2c_enable_pullups() == ESP_FAIL);
+    assert(pad == 0 && held && locks == 0);
+#endif
+    assert(board_i2c_enable_pullups() == ESP_OK);
+    assert(creations == 0 && probes == 0 && locks == 0);
+#ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
+    check_power();
+#else
+    assert(!held && pad == 0);
+#endif
+
     if (strcmp(argv[1], "bus-error") == 0) {
         fail_create = true;
         assert(board_i2c_init() == ESP_FAIL);
@@ -146,6 +161,14 @@ int main(int argc, char **argv)
     assert(board_i2c_init() == ESP_OK);
     assert(board_i2c_get_bus() == &bus && probes == 3 && locks == 0);
     const unsigned initial_creations = creations;
+
+    /* After a water match, active mode cycles the rail with an existing bus. */
+    assert(board_i2c_enable_pullups() == ESP_OK);
+    check_power();
+    assert(creations == initial_creations && probes == 3 && locks == 0);
+    assert(board_i2c_init() == ESP_OK);
+    check_power();
+    assert(creations == initial_creations && probes == 3 && locks == 0);
 
 #ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
     if (strcmp(argv[1], "sleep-error") == 0) {

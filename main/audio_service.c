@@ -22,8 +22,16 @@
 #define SOUND_CAPTURE_BLOCK_FRAMES SOUND_ANALYSIS_FRAME_SAMPLES
 #define SOUND_CAPTURE_WARMUP_BLOCKS 5U
 #define SOUND_CAPTURE_GAIN_DB 24.0f
-#define AUDIO_POWER_CYCLE_OFF_MS 20U
 #define AUDIO_POWER_SETTLE_MS 50U
+
+/* Stock boards keep the I2C pull-ups powered through deep sleep. */
+#ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
+#define AUDIO_STARTUP_PRECHARGE_MS 100U
+#define AUDIO_STARTUP_SETTLE_MS 100U
+#else
+#define AUDIO_STARTUP_PRECHARGE_MS 20U
+#define AUDIO_STARTUP_SETTLE_MS AUDIO_POWER_SETTLE_MS
+#endif
 
 static const char *TAG = "audio";
 static i2c_master_bus_handle_t s_i2c_bus;
@@ -721,20 +729,34 @@ esp_err_t audio_service_init_power(void)
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
-    err = gpio_config(&power_config);
-    if (err != ESP_OK) {
-        return err;
-    }
+    /* Preload the inactive level so enabling the output cannot pulse Q6. */
     err = gpio_set_level(BOARD_AUDIO_POWER_GPIO, 1);
     if (err != ESP_OK) {
         return err;
     }
-    vTaskDelay(pdMS_TO_TICKS(AUDIO_POWER_CYCLE_OFF_MS));
+    err = gpio_config(&power_config);
+    if (err != ESP_OK) {
+        return err;
+    }
+    /* The scheduler can enter light sleep during the settling delay. If
+     * GPIO42 floats, R73 turns Q6 off and wake-up powers the rail again. */
+    err = gpio_sleep_sel_dis(BOARD_AUDIO_POWER_GPIO);
+    if (err != ESP_OK) {
+        return err;
+    }
+    /* Switched pull-ups leave the codec rail discharged in standby.
+     * Precharge it through SDA/SCL before Q6 turns on to reduce the
+     * 3.3 V dip that caused brownouts on ULP wake. Keep I2C idle. */
+    err = board_i2c_enable_pullups();
+    if (err != ESP_OK) {
+        return err;
+    }
+    vTaskDelay(pdMS_TO_TICKS(AUDIO_STARTUP_PRECHARGE_MS));
     err = gpio_set_level(BOARD_AUDIO_POWER_GPIO, 0);
     if (err != ESP_OK) {
         return err;
     }
-    vTaskDelay(pdMS_TO_TICKS(AUDIO_POWER_SETTLE_MS));
+    vTaskDelay(pdMS_TO_TICKS(AUDIO_STARTUP_SETTLE_MS));
     ESP_LOGI(TAG, "Audio rail enabled for I2C initialization");
     return ESP_OK;
 }

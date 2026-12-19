@@ -61,12 +61,22 @@ static void scan_expected_devices(void)
     ESP_LOGI(TAG, "I2C scan complete: %u device(s) found", found_devices);
 }
 
-esp_err_t board_i2c_init(void)
+esp_err_t board_i2c_enable_pullups(void)
 {
 #ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
     active_power_acquire();
-    const esp_err_t power_err = set_pullup_power(true);
+    const esp_err_t err = set_pullup_power(true);
     active_power_release();
+    return err;
+#else
+    return ESP_OK;
+#endif
+}
+
+esp_err_t board_i2c_init(void)
+{
+#ifdef CONFIG_SHOWER_MONITOR_SWITCHED_I2C_PULLUPS
+    const esp_err_t power_err = board_i2c_enable_pullups();
     if (power_err != ESP_OK) {
         return power_err;
     }

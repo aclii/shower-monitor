@@ -24,11 +24,11 @@ typedef struct {
     size_t window_count;
 } audio_capture_t;
 
-/** Configure the audio power GPIO, cycle the rail off, then leave it enabled.
- *  Releases audio pin holds. Call on the application task before
- * board_i2c_init(). Blocks through power settling delays and returns GPIO
- * errors to the caller. Serialize power and shared I2C operations with other
- * peripheral services. Repeated calls cycle power.
+/** Release the audio pin holds and cycle the rail, leaving it powered.
+ *  Enables switched pull-ups before turning on the rail. Call on the
+ *  application task after active_power_init() and keep the bus idle until
+ *  this function returns. Then call board_i2c_init() before using the bus.
+ *  Blocks through the startup delays and returns GPIO errors to the caller.
  */
 esp_err_t audio_service_init_power(void);
 

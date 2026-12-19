@@ -157,10 +157,28 @@ restarting or shutting down. Shutdown updates the e-paper, waits for PWR
 release and calls `low_power_release_battery_latch()`. If USB still supplies
 power, the CPU enters deep sleep with only PWR wake enabled.
 
-Audio power initialization precedes shared I2C setup; peripheral power
-and shared I2C operations are serialized on the application task. Audio work
-holds power-management locks; station Wi-Fi uses modem power saving. Recovery
-holds an awake lock to keep its AP responsive.
+The application task serializes peripheral power changes and shared I2C
+operations. Audio work holds power-management locks. Station Wi-Fi uses modem
+power saving. Recovery holds an awake lock to keep its AP responsive.
+
+### Audio power
+
+Before probing I2C devices, `audio_service` drives GPIO42 high to keep Q6 off
+and enables the I2C pull-ups. On modified boards, it waits 100 ms for the
+pull-ups to partially charge the codec supply through SDA and SCL, then turns
+Q6 on and waits another 100 ms before bus traffic. Stock boards retain the
+20 ms off and 50 ms settling delays. GPIO42 stays driven during automatic
+light sleep so that waking cannot switch Q6 on a second time.
+
+In tests with GPIO42 at minimum drive strength, increasing precharge from
+20 ms to 100 ms raised the measured 3.3 V rail minimum from 2.4 V to 2.6 V
+at audio startup. That build completed 29 hours of 30-second wake cycles
+without a brownout. The current firmware uses the default drive strength.
+This is a board-specific workaround. The dip still falls below the
+[ESP32-S3-PICO-1 recommended 3.0 V minimum](https://documentation.espressif.com/esp32-s3-pico-1_datasheet_en.pdf#page=17),
+and the [ES8311 datasheet](https://dl.espressif.com/dl/schematics/Audio_ES8311.pdf#page=8)
+limits digital inputs to PVDD + 0.3 V without specifying an allowable
+injection current during precharge.
 
 On unmodified boards, `audio_service` holds the I2S WS pin (GPIO38) high through
 sleep when audio is off. On two Waveshare V2 boards, retaining this state reduced
@@ -175,11 +193,12 @@ current has not been established.
 
 With [switched I2C pull-ups](hardware.md#optional-switched-i2c-pull-ups),
 `board_i2c` powers the external resistors from GPIO44 and disables internal
-pull-ups. Initialization restores GPIO44 high before bus use; standby preparation
-holds it low after the last transfer, pulling SDA/SCL to ground. Audio shutdown
-holds MCLK, BCLK, WS, and DOUT low to avoid supplying the codec through I2S.
-`low_power` enables global GPIO deep-sleep hold; audio startup releases the
-individual audio pin holds before capture or playback.
+pull-ups. Standby preparation holds GPIO44 low after the last transfer,
+pulling SDA/SCL to ground. Audio shutdown holds MCLK, BCLK, WS, and DOUT low
+to avoid supplying the codec through I2S. `low_power` enables global GPIO
+deep-sleep hold. Audio startup releases the individual audio pin holds.
+
+### Network services
 
 The HTTP server allows six clients and purges the least recently used connection
 when full. Its three internal sockets plus those clients share the configured
